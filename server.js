@@ -344,8 +344,28 @@ function canSheriffShootOnDay(dayNumber) {
 function getVoteWeight(player, dayNumber) {
     if (!player) return 1;
     return (player.role === 'Başkan' && player.isRevealed ? 3 : 1) +
-        (player.azizNightBonusDay === dayNumber ? 1 : 0) +
-        (player.azizDayBonusDay === dayNumber ? 2 : 0);
+        (player.azizNightBonusDay === dayNumber ? 1 : 0);
+}
+
+function getAzizAccusationBonus(target, dayNumber) {
+    return target && target.isAlive && target.azizDayBonusDay === dayNumber ? 2 : 0;
+}
+
+function getAzizGuiltyBonus(defendant, dayNumber) {
+    return defendant && defendant.azizDayBonusDay === dayNumber ? 1 : 0;
+}
+
+function getVoteCounts(votes, players, dayNumber) {
+    const voteCounts = {};
+    Object.entries(votes || {}).forEach(([voterId, targetId]) => {
+        const voter = players.find(player => player.id === voterId);
+        voteCounts[targetId] = (voteCounts[targetId] || 0) + getVoteWeight(voter, dayNumber);
+    });
+    players.forEach(target => {
+        const bonus = getAzizAccusationBonus(target, dayNumber);
+        if (bonus > 0) voteCounts[target.id] = (voteCounts[target.id] || 0) + bonus;
+    });
+    return voteCounts;
 }
 
 function canAzizUseDayPower(actor, target, phase) {
@@ -877,8 +897,8 @@ function sendGameState(roomCode) {
                 isCleaned: canSeeCleanedMarker(player, p),
                 isSick: player.role === CARRIER_ROLE && p.isSick,
                 shadowRole: getVisibleShadowRole(player, p),
-                azizVoteBonus: (p.azizNightBonusDay === room.dayNumber ? 1 : 0) +
-                    (p.azizDayBonusDay === room.dayNumber ? 2 : 0)
+                azizVoteBonus: p.azizNightBonusDay === room.dayNumber ? 1 : 0,
+                azizAccusationBonus: p.azizDayBonusDay === room.dayNumber ? 2 : 0
             };
         });
 
@@ -1307,7 +1327,7 @@ io.on('connection', (socket) => {
         }
 
         applyAzizDayPower(actor, target, room.dayNumber, room.phase);
-        io.to(code).emit('systemAnnounce', `✨ [AZİZ KÖYLÜ] ${target.username} bu gündüz +2 oy ve karar oylamasında +1 suçlu oyu kazandı.`);
+        io.to(code).emit('systemAnnounce', `✨ [AZİZ KÖYLÜ] ${target.username} aleyhine bu gündüz +2 kürsü oyu ve sanık olursa karar oylamasında +1 suçlu oyu eklendi.`);
         sendGameState(code);
     });
 
@@ -2303,13 +2323,7 @@ function startVotePhase(roomCode) {
 
 function evaluateVoteResult(roomCode) {
     const room = rooms[roomCode];
-    const voteCounts = {};
-
-    Object.entries(room.votes).forEach(([voterId, targetId]) => {
-        const voter = room.players.find(p => p.id === voterId);
-        const weight = getVoteWeight(voter, room.dayNumber);
-        voteCounts[targetId] = (voteCounts[targetId] || 0) + weight;
-    });
+    const voteCounts = getVoteCounts(room.votes, room.players, room.dayNumber);
 
     let maxVotes = 0;
     let selectedTarget = null;
@@ -2366,6 +2380,7 @@ function evaluateJudgmentResult(roomCode) {
     let guiltyVotes = 0;
     let innocentVotes = 0;
     let abstainVotes = 0;
+    const defendant = room.players.find(p => p.id === room.defendantId);
 
     const eligibleVoters = room.players.filter(p => p.isAlive && !p.isBot && p.id !== room.defendantId);
 
@@ -2374,7 +2389,7 @@ function evaluateJudgmentResult(roomCode) {
         const weight = getVoteWeight(voter, room.dayNumber);
         if (verdict === 'GUILTY') {
             guiltyList.push(voter.username);
-            guiltyVotes += weight + (voter.azizDayBonusDay === room.dayNumber ? 1 : 0);
+            guiltyVotes += weight;
         } else if (verdict === 'INNOCENT') {
             innocentList.push(voter.username);
             innocentVotes += weight;
@@ -2384,12 +2399,18 @@ function evaluateJudgmentResult(roomCode) {
         }
     });
 
-    const formatVoterList = voters => voters.length > 0 ? `${voters.join(', ')} kişisi` : 'Kimse';
+    const azizGuiltyBonus = getAzizGuiltyBonus(defendant, room.dayNumber);
+    if (azizGuiltyBonus > 0) {
+        guiltyList.push('Aziz Köylü gücü');
+        guiltyVotes += azizGuiltyBonus;
+    }
+
+    const formatVoterList = voters => voters.length > 0
+        ? voters.map(voter => voter === 'Aziz Köylü gücü' ? voter : `${voter} kişisi`).join(', ')
+        : 'Kimse';
     io.to(roomCode).emit('systemAnnounce', `[${guiltyVotes}] Suçlu: ${formatVoterList(guiltyList)}`);
     io.to(roomCode).emit('systemAnnounce', `[${innocentVotes}] Suçsuz: ${formatVoterList(innocentList)}`);
     io.to(roomCode).emit('systemAnnounce', `[${abstainVotes}] Pas: ${formatVoterList(abstainList)}`);
-
-    const defendant = room.players.find(p => p.id === room.defendantId);
 
     if (guiltyVotes > innocentVotes) {
         if (defendant) {
@@ -3480,6 +3501,9 @@ module.exports = {
     canSheriffShootOnDay,
     hasSheriffVictoryBlock,
     getVoteWeight,
+    getAzizAccusationBonus,
+    getAzizGuiltyBonus,
+    getVoteCounts,
     canAzizUseDayPower,
     applyAzizDayPower,
     applyAzizNightBonus,

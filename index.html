@@ -1038,7 +1038,7 @@
         <div class="role-list-item"><strong>🏥 Doktor:</strong> Gece seçtiği bir oyuncuyu saldırılardan korur.</div>
         <div class="role-list-item"><strong>👼 Melek:</strong> Öldükten sonra da gece yaşayan bir oyuncuyu saldırılardan koruyabilir; ölü oyuncuları koruyamaz.</div>
         <div class="role-list-item"><strong>👑 Başkan:</strong> Kendini ifşa ederse oy gücü 3 olur; yaşadığı sürece Hainlerin ve Seri Katilin kazanmasını engeller.</div>
-        <div class="role-list-item"><strong>✨ Aziz Köylü:</strong> Her gece bir oyuncunun evine giderek ertesi gündüz onun oy gücünü +1 artırır. Gündüz veya oylama sırasında oyun boyunca bir kez gücünü kullanıp yaşayan başka bir oyuncuya o gün için +2 oy ve karar oylamasında +1 suçlu oyu kazandırır. Hayattayken silahlı tarafsızların, Hainlerin ve Tarikatın zaferini engeller.</div>
+        <div class="role-list-item"><strong>✨ Aziz Köylü:</strong> Her gece bir oyuncunun evine giderek ertesi gündüz onun oy gücünü +1 artırır. Gündüz veya oylama sırasında oyun boyunca bir kez gücünü yaşayan başka bir oyuncuya karşı kullanır: o oyuncu aleyhine +2 kürsü oyu eklenir; sanık olursa karar oylamasına +1 suçlu oyu eklenir. Hayattayken silahlı tarafsızların, Hainlerin ve Tarikatın zaferini engeller.</div>
         <div class="role-list-item"><strong>🔫 Vigilante:</strong> Toplam 3 mermisiyle geceleri bir oyuncuya saldırır; tarikata dönüştürülmemişse köylü takımından birini vurduğunda vicdan azabıyla ölür.</div>
         <div class="role-list-item"><strong>🤠 Şerif:</strong> 2. günden itibaren gündüz sohbet veya oylama vaktinde günde bir kez, oyun boyunca toplam iki kez ateş edebilir. Köylü takımından birini vurursa kendisi de ölür; hain veya tarikata dönüştürülmüş Şerif bu durumda ölmez. Kundakçı hayatta kalır ve rolü açığa çıkar. Hayattayken Başkan gibi Hain ve Seri Katil zaferini engeller; ateş ettiği anda kimliği açıklanmaz.</div>
         <div class="role-list-item"><strong>🪞 Düzenbaz Köylü:</strong> Gece bir eve gider. O eve gelen eylemler ziyaretçiye yansır; öldürmeye gelen kişi kendini vurur ve Düzenbaz da ölür. Kundakçı ve Ritüelcinin eylemleri yansıtılmaz.</div>
@@ -1630,6 +1630,7 @@
             const cleanedTag = p.isCleaned ? `<span style="font-size:10px; color:#86efac; font-weight:bold;">[TEMİZLENMİŞ]</span>` : '';
             const sickTag = p.isSick ? `<span style="font-size:10px; color:#a855f7; font-weight:bold;">[🦠 HASTALIKLI]</span>` : '';
             const azizVoteBonusTag = p.azizVoteBonus ? `<span style="font-size:10px; color:#c4b5fd; font-weight:bold;">[✨ +${p.azizVoteBonus} OY]</span>` : '';
+            const azizAccusationBonusTag = p.azizAccusationBonus ? `<span style="font-size:10px; color:#fca5a5; font-weight:bold;">[✨ +${p.azizAccusationBonus} ALEYHTE KÜRSÜ OYU]</span>` : '';
 
             grid.innerHTML += `
                 <div class="player-card ${!p.isAlive ? 'dead' : ''} ${isSelected ? 'selected' : ''} ${isAllyTraitor ? 'traitor-ally' : ''}" data-id="${p.id}">
@@ -1645,6 +1646,7 @@
                         ${cleanedTag}
                         ${sickTag}
                         ${azizVoteBonusTag}
+                        ${azizAccusationBonusTag}
                         ${roleTagHtml}
                     </div>
                     <div style="width: 100%;">
