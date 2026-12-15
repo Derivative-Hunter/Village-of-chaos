@@ -682,7 +682,7 @@
             <div class="role-category town">
                 <h5>🔫 Köy Takımı · Silahlı Köylüler</h5>
                 <div class="setting-grid">
-                    <div class="setting-item"><label>Rol sayısı (Vigilante / Şerif / Başkan / Düzenbaz / Avcı):</label><input type="number" id="cfg-silahli-koylu" value="0" min="0" max="5" onchange="emitSettings()"></div>
+                    <div class="setting-item"><label>Rol sayısı (Vigilante / Şerif / Başkan / Düzenbaz / Avcı / Aziz):</label><input type="number" id="cfg-silahli-koylu" value="0" min="0" max="6" onchange="emitSettings()"></div>
                 </div>
             </div>
             <div class="role-category town">
@@ -772,6 +772,7 @@
                 <div class="setting-item"><label>Başkan</label><input type="number" id="cfg-role-baskan" data-role="Başkan" value="0" min="0" max="5" onchange="emitSettings()"></div>
                 <div class="setting-item"><label>Düzenbaz Köylü</label><input type="number" id="cfg-role-duzenbaz" data-role="Düzenbaz Köylü" value="0" min="0" max="5" onchange="emitSettings()"></div>
                 <div class="setting-item"><label>Avcı Köylü</label><input type="number" id="cfg-role-avci" data-role="Avcı Köylü" value="0" min="0" max="5" onchange="emitSettings()"></div>
+                <div class="setting-item"><label>Aziz Köylü</label><input type="number" id="cfg-role-aziz" data-role="Aziz Köylü" value="0" min="0" max="1" onchange="emitSettings()"></div>
                 <div class="setting-item"><label>Ayakçı</label><input type="number" id="cfg-role-ayakci" data-role="Ayakçı" value="0" min="0" max="5" onchange="emitSettings()"></div>
                 <div class="setting-item"><label>Gözcü</label><input type="number" id="cfg-role-gozcu" data-role="Gözcü" value="0" min="0" max="5" onchange="emitSettings()"></div>
                 <div class="setting-item"><label>Medyum</label><input type="number" id="cfg-role-medyum" data-role="Medyum" value="0" min="0" max="5" onchange="emitSettings()"></div>
@@ -990,6 +991,7 @@
             <option value="Başkan">Başkan</option>
             <option value="Düzenbaz Köylü">Düzenbaz Köylü</option>
             <option value="Avcı Köylü">Avcı Köylü</option>
+            <option value="Aziz Köylü">Aziz Köylü</option>
             <option value="Tuzakçı Köylü">Tuzakçı Köylü</option>
             <option value="Gizleyici">Gizleyici</option>
             <option value="Düz Hain">Düz Hain</option>
@@ -1027,7 +1029,7 @@
         <div class="role-list-item"><strong>🔍 Gözcü:</strong> Gece seçtiği oyuncunun evine kimlerin gittiğini öğrenir.</div>
         <div class="role-list-item"><strong>🔮 Kahin Köylü:</strong> Seçtiği eve gelenlerin kim olduğunu değil, rollerini öğrenir; kimse gelmediyse bunu bildirir.</div>
         <div class="role-list-item"><strong>🕵️ Dedektif:</strong> Her gece başka bir yaşayan oyuncuyu dört kategoriden biriyle sorgular; sabah EVET/HAYIR yanıtı yalnızca kendisine gelir.</div>
-        <div class="role-list-item"><strong>✨ Astral:</strong> Ölü Doktor, Uyutucu, Tuzakçı Köylü, Vigilante, Düzenbaz Köylü, Ayakçı, Gözcü, Kahin Köylü veya Dedektif'in gücünü kullanır. Dedektif gücünde yalnızca “Silah taşıyor mu?” sorgusunu yapabilir. Aynı rolü yeniden kullanmak için bir tam gün bekler; Vigilante mermileri sınırlıdır. Aynı gece Necromancer'ın kullandığı rolü kullanamaz.</div>
+        <div class="role-list-item"><strong>✨ Astral:</strong> Ölü Doktor, Uyutucu, Tuzakçı Köylü, Vigilante, Düzenbaz Köylü, Ayakçı, Gözcü, Kahin Köylü, Dedektif veya Aziz Köylü'nün gücünü kullanır. Dedektif gücünde yalnızca “Silah taşıyor mu?” sorgusunu yapabilir. Aynı rolü yeniden kullanmak için bir tam gün bekler; Vigilante mermileri sınırlıdır. Aynı gece Necromancer'ın kullandığı rolü kullanamaz.</div>
         <div class="role-list-item"><strong>👟 Ayakçı:</strong> Gece seçtiği oyuncunun başka bir oyuncuyu ziyaret edip etmediğini ve hedefini öğrenir.</div>
         <div class="role-list-item"><strong>🔮 Medyum:</strong> Ölü oyuncuların sohbet mesajlarını duyabilir.</div>
         <div class="role-list-item"><strong>🕵️ Casus:</strong> Gündüz fısıltılarını gizlice görür. Gündüz seçerek iki kez gece aşıkların, hainlerin ve tarikatın mesajlarını gönderenleri görmeden dinleyebilir; bu durumda sohbet üyelerine dinlendikleri bildirilir.</div>
@@ -1036,6 +1038,7 @@
         <div class="role-list-item"><strong>🏥 Doktor:</strong> Gece seçtiği bir oyuncuyu saldırılardan korur.</div>
         <div class="role-list-item"><strong>👼 Melek:</strong> Öldükten sonra da gece yaşayan bir oyuncuyu saldırılardan koruyabilir; ölü oyuncuları koruyamaz.</div>
         <div class="role-list-item"><strong>👑 Başkan:</strong> Kendini ifşa ederse oy gücü 3 olur; yaşadığı sürece Hainlerin ve Seri Katilin kazanmasını engeller.</div>
+        <div class="role-list-item"><strong>✨ Aziz Köylü:</strong> Her gece bir oyuncunun evine giderek ertesi gündüz onun oy gücünü +1 artırır. Gündüz veya oylama sırasında oyun boyunca bir kez gücünü kullanıp yaşayan başka bir oyuncuya o gün için +2 oy ve karar oylamasında +1 suçlu oyu kazandırır. Hayattayken silahlı tarafsızların, Hainlerin ve Tarikatın zaferini engeller.</div>
         <div class="role-list-item"><strong>🔫 Vigilante:</strong> Toplam 3 mermisiyle geceleri bir oyuncuya saldırır; tarikata dönüştürülmemişse köylü takımından birini vurduğunda vicdan azabıyla ölür.</div>
         <div class="role-list-item"><strong>🤠 Şerif:</strong> 2. günden itibaren gündüz sohbet veya oylama vaktinde günde bir kez, oyun boyunca toplam iki kez ateş edebilir. Köylü takımından birini vurursa kendisi de ölür; hain veya tarikata dönüştürülmüş Şerif bu durumda ölmez. Kundakçı hayatta kalır ve rolü açığa çıkar. Hayattayken Başkan gibi Hain ve Seri Katil zaferini engeller; ateş ettiği anda kimliği açıklanmaz.</div>
         <div class="role-list-item"><strong>🪞 Düzenbaz Köylü:</strong> Gece bir eve gider. O eve gelen eylemler ziyaretçiye yansır; öldürmeye gelen kişi kendini vurur ve Düzenbaz da ölür. Kundakçı ve Ritüelcinin eylemleri yansıtılmaz.</div>
@@ -1319,7 +1322,7 @@
         loadNotes();
     });
 
-    socket.on('gameStateUpdate', ({ players, wizardTargets, necromancerTargets, astralTargets, phase, timeLeft, dayNumber, defendantId, hasGun, hasCultGun, cultActionMode, isCultMember, jesterShield, isRevealed, hasStolen, hasAssassinated, isHain, triggerHainTargetRole, executionerTargetName, executionerTargetDead, eziciPatronStage, spyListenUses, spyListenChoiceMade, ritualistRoleOptions, ritualistCorrectGuesses, ritualistRequiredGuesses, ritualistGuessedPlayerIds, ritualistGuessMade, hunterStand, ninjaUsed, isLover, loverPartnerId, loverProtectUsed, allyTargetId, allyProtectUses, allyProtectDisabled, carrierRoleOptions, mixerTargetId, sheriffShotsUsed, sheriffLastShotDay }) => {
+    socket.on('gameStateUpdate', ({ players, wizardTargets, necromancerTargets, astralTargets, phase, timeLeft, dayNumber, defendantId, hasGun, hasCultGun, cultActionMode, isCultMember, jesterShield, isRevealed, hasStolen, hasAssassinated, isHain, triggerHainTargetRole, executionerTargetName, executionerTargetDead, eziciPatronStage, spyListenUses, spyListenChoiceMade, ritualistRoleOptions, ritualistCorrectGuesses, ritualistRequiredGuesses, ritualistGuessedPlayerIds, ritualistGuessMade, hunterStand, ninjaUsed, isLover, loverPartnerId, loverProtectUsed, allyTargetId, allyProtectUses, allyProtectDisabled, carrierRoleOptions, mixerTargetId, sheriffShotsUsed, sheriffLastShotDay, azizPowerUsed }) => {
         players.forEach(player => {
             if (myRole === 'Gölge Ajanı' && player.shadowRole) knownShadowRoles[player.id] = player.shadowRole;
         });
@@ -1487,6 +1490,7 @@
             let loverProtectBtnHtml = '';
             let sheriffShotBtnHtml = '';
             let cultActionBtnHtml = '';
+            let azizPowerBtnHtml = '';
 
             const canDeadAllyProtect = !amIAlive && myRole === 'Müttefik' && !allyProtectDisabled && phase === 'NIGHT';
             if (amIAlive || hunterStand || (myRole === 'Melek' && !amIAlive && phase === 'NIGHT') || canDeadAllyProtect) {
@@ -1503,6 +1507,9 @@
                     }
                     if (myRole === 'Hırsız' && dayNumber > 1 && !hasStolen) {
                         hirsizBtnHtml = `<button class="card-btn btn-action-pink" onclick="hirsizVur('${p.id}')">🎭 Rolünü Çal</button>`;
+                    }
+                    if (myRole === 'Aziz Köylü' && !azizPowerUsed && (phase === 'DAY' || phase === 'VOTE')) {
+                        azizPowerBtnHtml = `<button class="card-btn btn-action-purple" onclick="useAzizPower('${p.id}')">✨ Aziz Gücünü Kullan</button>`;
                     }
                 }
 
@@ -1542,6 +1549,7 @@
                             else if (myRole === 'Gözcü' || myRole === 'Ayakçı') btnLabel = '🔍 İzle';
                             else if (myRole === 'Uyutucu') btnLabel = '💤 Uyut';
                             else if (myRole === 'Kundakçı') btnLabel = '🛢️ Yağla';
+                            else if (myRole === 'Aziz Köylü') btnLabel = '✨ Oy Gücü Ver';
                             else if (myRole === 'Jester') btnLabel = '🛡️ Kalkan Aç (1 Hak)';
 
                             if (myRole === 'Ninja Hain') {
@@ -1621,6 +1629,7 @@
             const dousedTag = p.isDoused ? `<span style="font-size:10px; color:#f97316; font-weight:bold;">[🔥 EVİ YAĞLANDI]</span>` : '';
             const cleanedTag = p.isCleaned ? `<span style="font-size:10px; color:#86efac; font-weight:bold;">[TEMİZLENMİŞ]</span>` : '';
             const sickTag = p.isSick ? `<span style="font-size:10px; color:#a855f7; font-weight:bold;">[🦠 HASTALIKLI]</span>` : '';
+            const azizVoteBonusTag = p.azizVoteBonus ? `<span style="font-size:10px; color:#c4b5fd; font-weight:bold;">[✨ +${p.azizVoteBonus} OY]</span>` : '';
 
             grid.innerHTML += `
                 <div class="player-card ${!p.isAlive ? 'dead' : ''} ${isSelected ? 'selected' : ''} ${isAllyTraitor ? 'traitor-ally' : ''}" data-id="${p.id}">
@@ -1635,12 +1644,14 @@
                         ${dousedTag}
                         ${cleanedTag}
                         ${sickTag}
+                        ${azizVoteBonusTag}
                         ${roleTagHtml}
                     </div>
                     <div style="width: 100%;">
                         ${actionBtnHtml}
                         ${suikastBtnHtml}
                         ${sheriffShotBtnHtml}
+                        ${azizPowerBtnHtml}
                         ${cultActionBtnHtml}
                         ${hirsizBtnHtml}
                         ${loverProtectBtnHtml}
@@ -1693,6 +1704,10 @@
     function handleVote(targetId) {
         const targetPlayer = latestPlayers.find(p => p.id === targetId);
         castVote(targetId, targetId === 'PAS' ? 'PAS' : (targetPlayer ? targetPlayer.username : 'Bilinmeyen'));
+    }
+
+    function useAzizPower(targetId) {
+        socket.emit('azizPowerAction', { roomCode: currentRoomCode, targetId });
     }
 
     function hunterShoot(targetId) {

@@ -17,12 +17,13 @@ const rooms = {};
 const RITUALIST_ROLE = 'Ritüelci';
 const EXECUTIONER_ROLE = 'Cellat';
 const EZICI_PATRON_ROLE = 'Ezici Patron';
+const AZIZ_ROLE = 'Aziz Köylü';
 const EZICI_PATRON_MAX_STAGE = 5;
 
 const ROLE_CATEGORIES = {
     town: {
         'Koruma Köylüleri': ['Doktor', 'Melek', 'Uyutucu', 'Tuzakçı Köylü'],
-        'Silahlı Köylüler': ['Vigilante', 'Şerif', 'Başkan', 'Düzenbaz Köylü', 'Avcı Köylü'],
+        'Silahlı Köylüler': ['Vigilante', 'Şerif', 'Başkan', 'Düzenbaz Köylü', 'Avcı Köylü', AZIZ_ROLE],
         'Araştırmacı Köylüler': ['Ayakçı', 'Gözcü', 'Medyum', 'Casus', 'Kahin Köylü', 'Astral', 'Dedektif']
     },
     hain: {
@@ -51,7 +52,7 @@ const ROLE_TRAITS = {
 };
 const ALL_HAIN_ROLES = ['Gizleyici', 'Düz Hain', MIXER_HAIN_ROLE, 'Suikastçi', 'Gölge Ajanı', CLEANER_ROLE, 'Susturucu', TRIGGER_HAIN_ROLE, 'Necromancer', 'Büyücü Hain', 'Duyucu Hain', 'Ninja Hain', 'Kayıp Hain', ARAYA_SIZAN_ROLE];
 const NECROMANCER_SOURCE_ROLES = ['Doktor', 'Uyutucu', 'Tuzakçı Köylü', 'Vigilante', 'Düzenbaz Köylü', 'Ayakçı', 'Gözcü', 'Kahin Köylü', 'Ninja Hain', 'Kayıp Hain', 'Gölge Ajanı', 'Susturucu', 'Seri Katil'];
-const ASTRAL_SOURCE_ROLES = ['Doktor', 'Uyutucu', 'Tuzakçı Köylü', 'Vigilante', 'Düzenbaz Köylü', 'Ayakçı', 'Gözcü', 'Kahin Köylü', 'Dedektif'];
+const ASTRAL_SOURCE_ROLES = ['Doktor', 'Uyutucu', 'Tuzakçı Köylü', 'Vigilante', 'Düzenbaz Köylü', 'Ayakçı', 'Gözcü', 'Kahin Köylü', 'Dedektif', AZIZ_ROLE];
 const LOST_HAIN_ROLE = 'Kayıp Hain';
 const HAIN_KOYLU_ROLE = 'Hain Köylü';
 const CARRIER_ROLE = 'Taşıyıcı (Hastalıklı)';
@@ -331,13 +332,42 @@ function hasCultVictory(room, alivePlayers = room.players.filter(player => playe
     const aliveThreats = alivePlayers.filter(player => !isCultPlayer(player) && (
         isHainPlayer(player) || ['Seri Katil', 'Kundakçı', EZICI_PATRON_ROLE].includes(player.role)
     ));
-    const aliveTownLeader = alivePlayers.some(player => ['Şerif', 'Başkan'].includes(player.role));
+    const aliveTownLeader = alivePlayers.some(player => ['Şerif', 'Başkan', AZIZ_ROLE].includes(player.role));
     return aliveCult.length > 0 && aliveThreats.length === 0 &&
         hasHainMajority(aliveCult.length, alivePlayers.length) && !aliveTownLeader;
 }
 
 function canSheriffShootOnDay(dayNumber) {
     return Number(dayNumber) > 1;
+}
+
+function getVoteWeight(player, dayNumber) {
+    if (!player) return 1;
+    return (player.role === 'Başkan' && player.isRevealed ? 3 : 1) +
+        (player.azizNightBonusDay === dayNumber ? 1 : 0) +
+        (player.azizDayBonusDay === dayNumber ? 2 : 0);
+}
+
+function canAzizUseDayPower(actor, target, phase) {
+    return Boolean(actor && actor.isAlive && actor.role === AZIZ_ROLE && !actor.azizPowerUsed &&
+        ['DAY', 'VOTE'].includes(phase) && target && target.isAlive && target.id !== actor.id);
+}
+
+function applyAzizDayPower(actor, target, dayNumber, phase = 'DAY') {
+    if (!canAzizUseDayPower(actor, target, phase)) return false;
+    actor.azizPowerUsed = true;
+    target.azizDayBonusDay = dayNumber;
+    return true;
+}
+
+function applyAzizNightBonus(target, nextDayNumber) {
+    if (!target || !target.isAlive) return false;
+    target.azizNightBonusDay = nextDayNumber;
+    return true;
+}
+
+function hasAzizVictoryBlock(room) {
+    return Boolean(room && room.players.some(player => player.isAlive && player.role === AZIZ_ROLE));
 }
 
 function hasSheriffVictoryBlock(room) {
@@ -767,6 +797,12 @@ function spreadSickness(room) {
     }
 }
 
+function registerAzizNightBonus(room, targetId) {
+    const target = room.players.find(player => player.id === targetId && player.isAlive);
+    if (!applyAzizNightBonus(target, room.dayNumber + 1)) return;
+    io.to(room.code).emit('systemAnnounce', `✨ ${target.username} yarınki oylamalarda +1 oy gücü kazandı.`);
+}
+
 function prepareCarrierTransformation(room) {
     const carrier = room.players.find(player => player.role === CARRIER_ROLE);
     if (!carrier) return;
@@ -840,7 +876,9 @@ function sendGameState(roomCode) {
                 isDoused: player.role === 'Kundakçı' && p.isDoused,
                 isCleaned: canSeeCleanedMarker(player, p),
                 isSick: player.role === CARRIER_ROLE && p.isSick,
-                    shadowRole: getVisibleShadowRole(player, p)
+                shadowRole: getVisibleShadowRole(player, p),
+                azizVoteBonus: (p.azizNightBonusDay === room.dayNumber ? 1 : 0) +
+                    (p.azizDayBonusDay === room.dayNumber ? 2 : 0)
             };
         });
 
@@ -885,6 +923,7 @@ function sendGameState(roomCode) {
             mixerTargetId: player.role === MIXER_HAIN_ROLE ? player.mixerTargetId : null,
             sheriffShotsUsed: player.sheriffShotsUsed || 0,
             sheriffLastShotDay: player.sheriffLastShotDay || 0,
+            azizPowerUsed: Boolean(player.azizPowerUsed),
             ritualistRoleOptions: player.role === RITUALIST_ROLE ? [...new Set(CONFIGURABLE_ROLE_NAMES)] : [],
             ritualistCorrectGuesses: player.role === RITUALIST_ROLE
                 ? (player.ritualistGuessedPlayerIds || []).length
@@ -992,7 +1031,10 @@ io.on('connection', (socket) => {
                     carrierShieldActive: false,
                     carrierRoleOptions: [],
                     sheriffShotsUsed: 0,
-                    sheriffLastShotDay: 0
+                    sheriffLastShotDay: 0,
+                    azizPowerUsed: false,
+                    azizNightBonusDay: null,
+                    azizDayBonusDay: null
         };
         rooms[roomCode].players.push(player);
 
@@ -1135,6 +1177,9 @@ io.on('connection', (socket) => {
             p.mixerTargetId = null;
             p.astralRoleLastUsedDay = {};
             p.roleRevealed = false;
+            p.azizPowerUsed = false;
+            p.azizNightBonusDay = null;
+            p.azizDayBonusDay = null;
         });
         room.hunterStand = null;
 
@@ -1184,6 +1229,9 @@ io.on('connection', (socket) => {
         room.players.forEach(player => {
             player.eziciPatronStage = 1;
             player.allyTargetId = null;
+            player.azizPowerUsed = false;
+            player.azizNightBonusDay = null;
+            player.azizDayBonusDay = null;
             player.allyProtectUses = 0;
             player.allyProtectDisabled = false;
             player.triggerHainTargetId = null;
@@ -1245,6 +1293,22 @@ io.on('connection', (socket) => {
             io.to(code).emit('systemAnnounce', `👑 [BAŞKAN] ${p.username} makamını açıklayarak kendini İFŞA ETTİ! Oy gücü artık 3!`);
             sendGameState(code);
         }
+    });
+
+    socket.on('azizPowerAction', ({ roomCode, targetId }) => {
+        const code = (roomCode || socket.roomCode || '').trim().toUpperCase();
+        const room = rooms[code];
+        if (!room || !['DAY', 'VOTE'].includes(room.phase)) return;
+
+        const actor = room.players.find(player => player.id === socket.id);
+        const target = room.players.find(player => player.id === targetId);
+        if (!canAzizUseDayPower(actor, target, room.phase)) {
+            return socket.emit('errorMsg', 'Aziz Köylü gücünü gündüz bir kez yaşayan başka bir oyuncuya kullanabilirsin!');
+        }
+
+        applyAzizDayPower(actor, target, room.dayNumber, room.phase);
+        io.to(code).emit('systemAnnounce', `✨ [AZİZ KÖYLÜ] ${target.username} bu gündüz +2 oy ve karar oylamasında +1 suçlu oyu kazandı.`);
+        sendGameState(code);
     });
 
     socket.on('sheriffAction', ({ roomCode, targetId }) => {
@@ -1689,6 +1753,10 @@ io.on('connection', (socket) => {
                 const target = room.players.find(player => player.id === targetId && player.isAlive && player.id !== actor.id);
                 if (!target) return socket.emit('errorMsg', 'Başka bir yaşayan oyuncuyu hedeflemelisin!');
             }
+            if (actor.role === AZIZ_ROLE) {
+                const target = room.players.find(player => player.id === targetId && player.isAlive && player.id !== actor.id);
+                if (!target) return socket.emit('errorMsg', 'Aziz Köylü olarak başka bir yaşayan oyuncunun evine gitmelisin!');
+            }
             if (actor.role === 'Necromancer' && !actor.hasGun) {
                 return socket.emit('errorMsg', 'Silahın yoksa Necromancer olarak yalnızca ölü rol gücünü kullanabilirsin!');
             }
@@ -2074,7 +2142,7 @@ function updateHainKoyluCountdown(roomCode) {
 function endHainKoyluGame(roomCode) {
     const room = rooms[roomCode];
     const winner = room && room.players.find(player => player.isAlive && isHainKoyluPlayer(player));
-    if (!room || !winner) return false;
+    if (!room || !winner || hasAzizVictoryBlock(room)) return false;
 
     clearInterval(room.timer);
     sendGameState(roomCode);
@@ -2239,7 +2307,7 @@ function evaluateVoteResult(roomCode) {
 
     Object.entries(room.votes).forEach(([voterId, targetId]) => {
         const voter = room.players.find(p => p.id === voterId);
-        const weight = (voter && voter.role === 'Başkan' && voter.isRevealed) ? 3 : 1;
+        const weight = getVoteWeight(voter, room.dayNumber);
         voteCounts[targetId] = (voteCounts[targetId] || 0) + weight;
     });
 
@@ -2303,10 +2371,10 @@ function evaluateJudgmentResult(roomCode) {
 
     eligibleVoters.forEach(voter => {
         const verdict = room.judgmentVotes[voter.id];
-        const weight = (voter.role === 'Başkan' && voter.isRevealed) ? 3 : 1;
+        const weight = getVoteWeight(voter, room.dayNumber);
         if (verdict === 'GUILTY') {
             guiltyList.push(voter.username);
-            guiltyVotes += weight;
+            guiltyVotes += weight + (voter.azizDayBonusDay === room.dayNumber ? 1 : 0);
         } else if (verdict === 'INNOCENT') {
             innocentList.push(voter.username);
             innocentVotes += weight;
@@ -2595,7 +2663,9 @@ function calculateNightResult(roomCode) {
         }
 
         if (act.actionType === 'NECROMANCER' || act.actionType === 'ASTRAL') {
-            if (act.role === 'Düzenbaz Köylü') {
+            if (act.role === AZIZ_ROLE) {
+                registerAzizNightBonus(room, act.targetId);
+            } else if (act.role === 'Düzenbaz Köylü') {
                 tricksterTarget = act.targetId;
                 tricksterActor = actor;
             } else if (act.role === 'Seri Katil') {
@@ -2743,6 +2813,9 @@ function calculateNightResult(roomCode) {
         }
         else if (actor.role === 'Jester' && act.actionType === 'JESTER_SHIELD' && act.targetId === actor.id) {
             actor.jesterShieldProtected = true;
+        }
+        else if (actor.role === AZIZ_ROLE) {
+            registerAzizNightBonus(room, act.targetId);
         }
     });
 
@@ -3243,6 +3316,7 @@ function getLoverVictoryResult(room, alivePlayers) {
 
     const hasLivingCult = alivePlayers.some(isCultPlayer);
     const hasLivingHain = alivePlayers.some(player => !isCultPlayer(player) && isHainPlayer(player));
+    if (hasAzizVictoryBlock(room) && (hasLivingCult || hasLivingHain)) return null;
     return {
         winner: hasLivingCult ? 'TARİKAT' : (hasLivingHain ? 'HAİNLER' : 'AŞIKLAR'),
         msg: '💗 Aşıklar birlikte hayatta kaldı ve kazandı!'
@@ -3275,10 +3349,10 @@ function checkWinCondition(roomCode) {
     const aliveCult = alivePlayers.filter(isCultPlayer);
     const aliveBaskan = alivePlayers.filter(p => p.role === 'Başkan');
 
-    const townLeaderBlocksEvilWin = aliveBaskan.length > 0 || hasSheriffVictoryBlock(room);
+    const townLeaderBlocksEvilWin = aliveBaskan.length > 0 || hasSheriffVictoryBlock(room) || hasAzizVictoryBlock(room);
     const aliveEvils = [...aliveHain, ...aliveHainKoylu, ...aliveLostHain, ...aliveSK, ...aliveKundakci, ...aliveEziciPatron, ...aliveCult];
 
-    if (aliveLostHain.length === 1 && alivePlayers.length === 1) {
+    if (aliveLostHain.length === 1 && alivePlayers.length === 1 && !townLeaderBlocksEvilWin) {
         clearInterval(room.timer);
         sendGameState(roomCode);
         emitGameOver(roomCode, withAdditionalWinners({ winner: 'KAYIP HAİN', msg: '🕳️ Kayıp Hain herkesten uzun hayatta kaldı ve kazandı!' }, room, alivePlayers));
@@ -3311,7 +3385,7 @@ function checkWinCondition(roomCode) {
         return true;
     }
 
-    if (aliveEziciPatron.length === 1 && alivePlayers.length === 1) {
+    if (aliveEziciPatron.length === 1 && alivePlayers.length === 1 && !townLeaderBlocksEvilWin) {
         clearInterval(room.timer);
         sendGameState(roomCode);
         emitGameOver(roomCode, withAdditionalWinners({
@@ -3337,7 +3411,7 @@ function checkWinCondition(roomCode) {
     }
 
     // 3. Kundakçı Zaferi
-    if (aliveKundakci.length > 0 && aliveLostHain.length === 0 && aliveHain.length === 0 && aliveSK.length === 0 && aliveEziciPatron.length === 0 && aliveCult.length === 0 && alivePlayers.length <= 2) {
+    if (aliveKundakci.length > 0 && aliveLostHain.length === 0 && aliveHain.length === 0 && aliveSK.length === 0 && aliveEziciPatron.length === 0 && aliveCult.length === 0 && alivePlayers.length <= 2 && !townLeaderBlocksEvilWin) {
         clearInterval(room.timer);
         sendGameState(roomCode);
         emitGameOver(roomCode, { winner: 'KUNDAKÇI', msg: '🔥 Kundakçı köyü küle çevirdi ve tek başına kazandı!' });
@@ -3405,6 +3479,11 @@ module.exports = {
     getSheriffShotOutcome,
     canSheriffShootOnDay,
     hasSheriffVictoryBlock,
+    getVoteWeight,
+    canAzizUseDayPower,
+    applyAzizDayPower,
+    applyAzizNightBonus,
+    hasAzizVictoryBlock,
     getCultActionMode,
     isCultConversionTarget,
     getCultWeaponRecipient,
