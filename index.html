@@ -763,6 +763,7 @@
             <h4>🔢 Normal Rol Sayaçları</h4>
             <p style="font-size:12px; color:#94a3b8; text-align:center; margin:0 0 10px;">Normal sayaçlarla kategori sayaçları birlikte uygulanır; Düz Köylü ve Düz Hain birden fazla seçilebilir.</p>
             <div class="setting-grid" id="normal-role-counters">
+                <div class="setting-item"><label>Parazit Yiğit</label><input type="number" id="cfg-role-parazit-yigit" data-role="Parazit Yiğit" value="0" min="0" max="1" onchange="emitSettings()"></div>
                 <div class="setting-item"><label>Düz Köylü</label><input type="number" id="cfg-role-duz-koylu" data-role="Düz Köylü" value="0" min="0" max="30" onchange="emitSettings()"></div>
                 <div class="setting-item"><label>Doktor</label><input type="number" id="cfg-role-doktor" data-role="Doktor" value="0" min="0" max="5" onchange="emitSettings()"></div>
                 <div class="setting-item"><label>Melek</label><input type="number" id="cfg-role-melek" data-role="Melek" value="0" min="0" max="5" onchange="emitSettings()"></div>
@@ -803,7 +804,6 @@
                 <div class="setting-item"><label>Taşıyıcı (Hastalıklı)</label><input type="number" id="cfg-role-tasiyici" data-role="Taşıyıcı (Hastalıklı)" value="0" min="0" max="1" onchange="emitSettings()"></div>
                 <div class="setting-item"><label>Ritüelci</label><input type="number" id="cfg-role-rituelci" data-role="Ritüelci" value="0" min="0" max="1" onchange="emitSettings()"></div>
                 <div class="setting-item"><label>Cellat</label><input type="number" id="cfg-role-cellat" data-role="Cellat" value="0" min="0" max="1" onchange="emitSettings()"></div>
-                <div class="setting-item"><label>Parazit Yiğit</label><input type="number" id="cfg-role-parazit-yigit" data-role="Parazit Yiğit" value="0" min="0" max="1" onchange="emitSettings()"></div>
             </div>
         </div>
 
@@ -1070,6 +1070,7 @@
         <div class="role-list-item"><strong>Tarikat silahı:</strong> Silah sahibi ölürse canlı dönüştürülmüş bir üyeye rastgele geçer; dönüştürülmüş üye yoksa Araya Sızan'a geçer. Silah sahibi normal gece rolünü kullanamaz. Silahı dönüştürülmüş biri taşıyorsa her gece saldırır. Tarikat, diğer tehditler yok edilip çoğunluğu elde ettiğinde kazanır.</div>
 
         <h3 style="color: #c084fc; margin: 16px 0 10px;">⚖️ Tarafsız (Neutral) Takımı</h3>
+        <div class="role-list-item neutral"><strong>🕯️ Parazit Yiğit:</strong> Öldüğünde, oyunda olmayan rastgele bir köylü rolü gibi görünür. Üç gece içinde yaşayan bir oyuncunun bedenini seçer; seçim gece sonunda uygulanır, seçmezse üçüncü gecenin sonunda hedef otomatik seçilir. Dışarıdan beden sahibinin adı ve yeri değişmez; Parazit'in eski cesedi de görünür kalır. Parazit kendi rolüyle oynar, beden sahibi ölü sayılır ve ölü sohbetine yazamaz. Beden ölürse Parazit de elenir ve başka bedene geçemez. Oyun sonunda hayattaysa kazanır; Kasaba kazanırsa Parazit kazanmış sayılmaz.</div>
         <div class="role-list-item neutral"><strong>🎭 Jester:</strong> Gündüz oylamasıyla idam edilirse kendi özel zaferini kazanır.</div>
         <div class="role-list-item neutral"><strong>🔪 Seri Katil:</strong> Her gece bir oyuncuya saldırır ve diğer tehditler yokken çoğunluğa ulaşarak kazanmaya çalışır. Silahlı Hain ile karşılıklı saldırıda önceliği vardır.</div>
         <div class="role-list-item neutral"><strong>🔥 Kundakçı:</strong> Geceleri bir oyuncuyu gizlice yağlar; yağlanan evleri ve o evlere gidenleri ateşe verir. Yağlarken gelen Seri Katil veya Gizleyici saldırısı Kundakçıyı öldürür; Kundakçı yakıyorsa karşılıklı saldırıda hayatta kalır ve Gizleyici veya Seri Katil ölür.</div>
@@ -1079,7 +1080,6 @@
         <div class="role-list-item neutral"><strong>🦠 Taşıyıcı (Hastalıklı):</strong> Oyuna hastalıklı başlar. Gece ziyaret ettiği ve kendisini ziyaret eden oyunculara hastalık bulaştırır. Tüm yaşayan oyuncular hastalandığında kalkan kazanır ve yalnızca hayattaysa gündüz oyunda olmayan bir role dönüşebilir. Dönüştüğü rol otomatik kalkanlı değilse kalkanını kaybeder.</div>
         <div class="role-list-item neutral"><strong>🔮 Ritüelci:</strong> Her gece yaşayan başka bir oyuncunun rolünü tahmin eder. 7 veya daha az oyuncuda 2, 8–11 oyuncuda 3, 12 veya daha fazla oyuncuda 4 farklı oyuncuyu doğru tahmin ederse kazanır. Her gece bir tahmin hakkı vardır; yanlış tahmin yalnızca kendisine bildirilir. Kundakçı gibi otomatik kalkanı sayesinde uyutulamaz, tuzaklara ve Düzenbaz'ın yansıtmasına yakalanmaz; gözlem ve takip raporlarında görünmez.</div>
         <div class="role-list-item neutral"><strong>⚖️ Cellat:</strong> Oyun başında gizli bir hedef alır. Hedefini gündüz oylamasıyla astırırsa, kendisi hayattaysa anında kazanır. Hedefi başka bir şekilde ölürse hedefini kaybeder ve Jester gibi kendini astırmaya çalışır.</div>
-        <div class="role-list-item neutral"><strong>🕯️ Parazit Yiğit:</strong> Öldüğünde, oyunda olmayan rastgele bir köylü rolü gibi görünür. Üç gece içinde yaşayan bir oyuncunun bedenini seçer; seçim gece sonunda uygulanır, seçmezse üçüncü gecenin sonunda hedef otomatik seçilir. Dışarıdan beden sahibinin adı ve yeri değişmez; Parazit'in eski cesedi de görünür kalır. Parazit kendi rolüyle oynar, beden sahibi ölü sayılır ve ölü sohbetine yazamaz. Beden ölürse Parazit de elenir ve başka bedene geçemez. Oyun sonunda hayattaysa kazanır; Kasaba kazanırsa Parazit kazanmış sayılmaz.</div>
         <button class="btn-gold" style="margin-top: 15px;" onclick="closeRoleModal()">Kapat</button>
     </div>
 </div>
