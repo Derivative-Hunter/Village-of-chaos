@@ -976,7 +976,7 @@ function sendGameState(roomCode) {
                 azizVoteBonus: p.azizNightBonusDay === room.dayNumber ? 1 : 0,
                 azizAccusationBonus: p.azizDayBonusDay === room.dayNumber ? 2 : 0
             };
-        });
+        };
         const parasiteByBodyId = new Map(room.players
             .filter(candidate => candidate.role === PARASITE_ROLE && candidate.parasiteBodyId)
             .map(parasite => [parasite.parasiteBodyId, parasite]));
