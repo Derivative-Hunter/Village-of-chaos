@@ -724,7 +724,7 @@
             <div class="role-category neutral">
                 <h5>⚖️ Tarafsız · Normal Tarafsızlar</h5>
                 <div class="setting-grid">
-                    <div class="setting-item"><label>Rol sayısı (Jester / Hırsız / Müttefik / Taşıyıcı / Ritüelci / Cellat):</label><input type="number" id="cfg-normal-tarafsiz" value="0" min="0" max="6" onchange="emitSettings()"></div>
+                    <div class="setting-item"><label>Rol sayısı (Jester / Hırsız / Müttefik / Taşıyıcı / Ritüelci / Cellat / Parazit Yiğit):</label><input type="number" id="cfg-normal-tarafsiz" value="0" min="0" max="7" onchange="emitSettings()"></div>
                 </div>
             </div>
             <div class="role-category town">
@@ -1300,7 +1300,7 @@
         badge.innerText = role;
         if (isHain || (role && ['Gizleyici', 'Düz Hain', 'Suikastçi', 'Gölge Ajanı', 'Susturucu', 'Necromancer', 'Büyücü Hain', 'Duyucu Hain', 'Ninja Hain', 'Kayıp Hain'].includes(role))) {
             badge.className = 'role-pill Hain';
-        } else if (['Seri Katil', 'Ezici Patron', 'Jester', 'Hırsız', 'Kundakçı', 'Müttefik', 'Taşıyıcı (Hastalıklı)', 'Ritüelci', 'Cellat'].includes(role)) {
+        } else if (['Seri Katil', 'Ezici Patron', 'Jester', 'Hırsız', 'Kundakçı', 'Müttefik', 'Taşıyıcı (Hastalıklı)', 'Ritüelci', 'Cellat', 'Parazit Yiğit'].includes(role)) {
             badge.className = 'role-pill Neutral';
         } else {
             badge.className = 'role-pill Town';
@@ -1322,7 +1322,7 @@
         loadNotes();
     });
 
-    socket.on('gameStateUpdate', ({ players, wizardTargets, necromancerTargets, astralTargets, phase, timeLeft, dayNumber, defendantId, hasGun, hasCultGun, cultActionMode, isCultMember, jesterShield, isRevealed, hasStolen, hasAssassinated, isHain, triggerHainTargetRole, executionerTargetName, executionerTargetDead, eziciPatronStage, spyListenUses, spyListenChoiceMade, ritualistRoleOptions, ritualistCorrectGuesses, ritualistRequiredGuesses, ritualistGuessedPlayerIds, ritualistGuessMade, hunterStand, ninjaUsed, isLover, loverPartnerId, loverProtectUsed, allyTargetId, allyProtectUses, allyProtectDisabled, carrierRoleOptions, mixerTargetId, sheriffShotsUsed, sheriffLastShotDay, azizPowerUsed }) => {
+    socket.on('gameStateUpdate', ({ players, wizardTargets, necromancerTargets, astralTargets, phase, timeLeft, dayNumber, defendantId, hasGun, hasCultGun, cultActionMode, isCultMember, jesterShield, isRevealed, hasStolen, hasAssassinated, isHain, triggerHainTargetRole, executionerTargetName, executionerTargetDead, eziciPatronStage, spyListenUses, spyListenChoiceMade, ritualistRoleOptions, ritualistCorrectGuesses, ritualistRequiredGuesses, ritualistGuessedPlayerIds, ritualistGuessMade, hunterStand, ninjaUsed, isLover, loverPartnerId, loverProtectUsed, allyTargetId, allyProtectUses, allyProtectDisabled, carrierRoleOptions, mixerTargetId, sheriffShotsUsed, sheriffLastShotDay, azizPowerUsed, parasiteChoiceOpen, parasiteNightsRemaining }) => {
         players.forEach(player => {
             if (myRole === 'Gölge Ajanı' && player.shadowRole) knownShadowRoles[player.id] = player.shadowRole;
         });
@@ -1443,6 +1443,9 @@
         } else if (phase === 'NIGHT') {
             phaseTitle.innerText = `🌙 GECE VAKTİ (${timeLeft}s)`;
             phaseSubtext.innerText = selectedTargetName ? `Gece Eylemi Hedefi: ${selectedTargetName}` : 'Gece Eylemi Hedefi: Henüz Seçilmedi';
+            if (myRole === 'Parazit Yiğit' && parasiteChoiceOpen) {
+                phaseSubtext.innerText = `Beden seçmelisin. Otomatik seçim için kalan gece: ${parasiteNightsRemaining}.`;
+            }
             if (myRole === 'Kundakçı' && amIAlive) arsoBtn.classList.remove('hidden');
             if (myRole === 'Büyücü Hain' && amIAlive && !hasGun && !hasCultGun) {
                 setupWizardTools(wizardTargets, players);
@@ -1493,7 +1496,7 @@
             let azizPowerBtnHtml = '';
 
             const canDeadAllyProtect = !amIAlive && myRole === 'Müttefik' && !allyProtectDisabled && phase === 'NIGHT';
-            if (amIAlive || hunterStand || (myRole === 'Melek' && !amIAlive && phase === 'NIGHT') || canDeadAllyProtect) {
+            if (amIAlive || hunterStand || (myRole === 'Melek' && !amIAlive && phase === 'NIGHT') || canDeadAllyProtect || (myRole === 'Parazit Yiğit' && parasiteChoiceOpen && phase === 'NIGHT')) {
                 if (p.isAlive && !isMe && phase !== 'NIGHT' && (amIAlive || myRole === 'Melek')) {
                     whisperBtnHtml = `<button class="card-btn btn-action-purple" onclick="handleWhisper('${p.id}')">💬 Fısılda</button>`;
                 }
@@ -1514,6 +1517,9 @@
                 }
 
                 if (p.isAlive) {
+                    if (myRole === 'Parazit Yiğit' && parasiteChoiceOpen && phase === 'NIGHT' && !isMe) {
+                        actionBtnHtml = `<button class="card-btn btn-action-purple" onclick="chooseParasiteBody('${p.id}')">🕯️ Bedenine Gir</button>`;
+                    }
                     if (amIAlive && isLover && !hasCultGun && phase === 'NIGHT' && p.id === loverPartnerId && !loverProtectUsed) {
                         loverProtectBtnHtml = `<button class="card-btn btn-action-purple" onclick="handleNightAction('${p.id}', 'LOVER_PROTECT')">💗 Aşığını Koru</button>`;
                     }
@@ -1535,7 +1541,7 @@
                             actionBtnHtml = `<button class="card-btn btn-action-purple" onclick="ritualistGuess('${p.id}')">🔮 Rol Tahmin Et</button>`;
                         } else if (myRole === 'Tetikçi Hain' && amIAlive && !hasGun && !hasCultGun && p.isAlive && !isMe && triggerHainTargetRole) {
                             actionBtnHtml = `<button class="card-btn btn-action-purple" onclick="handleNightAction('${p.id}', 'TRIGGER_HAIN')">🎯 Rol Tahmin Et</button>`;
-                        } else if (((amIAlive && myRole !== 'Melek') || (myRole === 'Melek' && !amIAlive) || canDeadAllyProtect) && !hasCultGun && !['Düz Köylü', 'Medyum', 'Casus', 'Başkan', 'Hırsız', 'Avcı Köylü', 'Şerif', 'Araya Sızan', 'Ritüelci', 'Cellat'].includes(myRole) && !(myRole === 'Tetikçi Hain' && !hasGun) && !(myRole === 'Suikastçi' && !hasGun) && !(myRole === 'Büyücü Hain' && !hasGun)) {
+                        } else if (((amIAlive && myRole !== 'Melek') || (myRole === 'Melek' && !amIAlive) || canDeadAllyProtect) && !hasCultGun && !['Düz Köylü', 'Medyum', 'Casus', 'Başkan', 'Hırsız', 'Avcı Köylü', 'Şerif', 'Araya Sızan', 'Ritüelci', 'Cellat', 'Parazit Yiğit'].includes(myRole) && !(myRole === 'Tetikçi Hain' && !hasGun) && !(myRole === 'Suikastçi' && !hasGun) && !(myRole === 'Büyücü Hain' && !hasGun)) {
                             let btnLabel = '🎯 Eylem';
                             if (myRole === 'Doktor' || myRole === 'Melek') btnLabel = isMe ? '🛡️ Kendini Koru' : '🎯 Koru';
                             else if (myRole === 'Müttefik') btnLabel = dayNumber === 1 ? '🤝 Müttefikini Seç' : '🛡️ Müttefikini Koru';
@@ -1675,6 +1681,10 @@
     function handleNightAction(targetId, actionType) {
         const targetPlayer = latestPlayers.find(p => p.id === targetId);
         nightAction(targetId, targetId === 'IGNITE' ? '🔥 HERKESİ YAK' : (targetPlayer ? targetPlayer.username : 'Bilinmeyen'), actionType);
+    }
+
+    function chooseParasiteBody(targetId) {
+        socket.emit('parasiteBodyAction', { roomCode: currentRoomCode, targetId });
     }
 
     function passNightAction() {
