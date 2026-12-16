@@ -122,12 +122,14 @@ function canParasiteChooseBody(parasite, target) {
 function possessParasiteBody(parasite, target) {
     if (!canParasiteChooseBody(parasite, target)) return false;
     target.isAlive = false;
+    target.parasiteBodyRoleHidden = target.roleHidden;
     target.roleHidden = true;
     target.parasiteBodyTaken = true;
     parasite.isAlive = true;
     parasite.username = target.username;
     parasite.parasiteBodyId = target.id;
     parasite.parasitePending = false;
+    parasite.parasiteSelectedBodyId = null;
     parasite.parasiteNightsRemaining = 0;
     parasite.hasGun = false;
     parasite.hasCultGun = false;
@@ -136,6 +138,13 @@ function possessParasiteBody(parasite, target) {
 
 function advanceParasitePossession(parasite, players, random = Math.random) {
     if (!parasite || !parasite.parasitePending) return null;
+    const selectedTarget = (players || []).find(player => player.id === parasite.parasiteSelectedBodyId);
+    parasite.parasiteSelectedBodyId = null;
+    if (canParasiteChooseBody(parasite, selectedTarget)) {
+        possessParasiteBody(parasite, selectedTarget);
+        return selectedTarget;
+    }
+
     parasite.parasiteNightsRemaining = Math.max(0, (parasite.parasiteNightsRemaining || 0) - 1);
     if (parasite.parasiteNightsRemaining > 0) return null;
 
@@ -468,7 +477,7 @@ function canAstralUseDetectiveCategory(roleName, category) {
 
 function getAstralSources(room, actor) {
     return room.players
-        .filter(source => !source.isAlive && ASTRAL_SOURCE_ROLES.includes(source.role) &&
+        .filter(source => !source.isAlive && !source.parasiteBodyTaken && ASTRAL_SOURCE_ROLES.includes(source.role) &&
             (source.role !== 'Vigilante' || source.ammo > 0) &&
             canAstralUseRole(actor, source.role, room.dayNumber))
         .map(source => ({ id: source.id, username: source.username, role: source.role, ammo: source.ammo }));
@@ -482,10 +491,19 @@ const isHainKoyluPlayer = player => Boolean(player && player.isHain && !player.i
 const getDeadRoleLabel = player => player.role === PARASITE_ROLE && !player.isAlive && player.parasiteFakeRole
     ? player.parasiteFakeRole
     : isHainKoyluPlayer(player) ? `Hain ${player.role}` : player.role;
-const getPreviousGameRoles = room => room.players.map(player => ({
-    username: player.username,
-    role: getDeadRoleLabel(player)
-}));
+const getPreviousGameRoles = room => {
+    return room.players.flatMap(player => {
+        if (player.parasiteBodyTaken) return [];
+        if (player.role === PARASITE_ROLE && player.parasiteBodyId) {
+            const body = room.players.find(candidate => candidate.id === player.parasiteBodyId);
+            return [
+                { username: player.originalUsername || player.username, role: getDeadRoleLabel({ ...player, isAlive: false }) },
+                ...(body ? [{ username: body.username, role: getDeadRoleLabel(body) }] : [])
+            ];
+        }
+        return [{ username: player.username, role: getDeadRoleLabel(player) }];
+    });
+};
 
 function buildWizardMorningMessage(controlledRole, targetUsername) {
     return `🪄 ${controlledRole} gücünü ${targetUsername} kişisine karşı kullandın.`;
@@ -938,7 +956,8 @@ function sendGameState(roomCode) {
 
     room.players.forEach(player => {
         const isHain = isHainPlayer(player);
-        const playerListState = room.players.filter(p => !p.parasiteBodyTaken).map(p => {
+        const buildPlayerState = (source, overrides = {}) => {
+            const p = { ...source, ...overrides };
             const isAllyTraitor = player.role !== LOST_HAIN_ROLE && isHain && p.role !== LOST_HAIN_ROLE && isHainPlayer(p);
             return {
                 id: p.id,
@@ -947,8 +966,8 @@ function sendGameState(roomCode) {
                 role: p.roleRevealed && p.role ? p.role : ((!p.isAlive && p.role && !p.roleHidden && !p.isCleaned) ? getDeadRoleLabel(p) : null),
                 roleRevealed: Boolean(p.roleRevealed),
                 isAllyTraitor: isAllyTraitor,
-                isCultAlly: isCultPlayer(player) && isCultPlayer(p) && p.id !== player.id,
-                isAllyTarget: player.role === 'Müttefik' && player.allyTargetId === p.id,
+                isCultAlly: isCultPlayer(player) && isCultPlayer(p) && (p.publicIdentityId || p.id) !== player.id,
+                isAllyTarget: player.role === 'Müttefik' && player.allyTargetId === (p.publicIdentityId || p.id),
                 isRevealed: p.isRevealed,
                 isDoused: player.role === 'Kundakçı' && p.isDoused,
                 isCleaned: canSeeCleanedMarker(player, p),
@@ -957,6 +976,37 @@ function sendGameState(roomCode) {
                 azizVoteBonus: p.azizNightBonusDay === room.dayNumber ? 1 : 0,
                 azizAccusationBonus: p.azizDayBonusDay === room.dayNumber ? 2 : 0
             };
+        });
+        const parasiteByBodyId = new Map(room.players
+            .filter(candidate => candidate.role === PARASITE_ROLE && candidate.parasiteBodyId)
+            .map(parasite => [parasite.parasiteBodyId, parasite]));
+        const playerListState = room.players.flatMap(p => {
+            if (p.parasiteBodyTaken) {
+                const parasite = parasiteByBodyId.get(p.id);
+                if (!parasite) {
+                    return [buildPlayerState(p, { roleHidden: true })];
+                }
+                return [
+                    buildPlayerState(parasite.isAlive ? p : parasite, {
+                        id: parasite.id,
+                        username: p.username,
+                        isAlive: parasite.isAlive,
+                        roleHidden: parasite.isAlive ? p.parasiteBodyRoleHidden : false,
+                        publicIdentityId: p.id
+                    })
+                ];
+            }
+            if (p.role === PARASITE_ROLE && p.parasiteBodyId) {
+                return [buildPlayerState(p, {
+                    id: `parasite-corpse-${p.id}`,
+                    username: p.originalUsername || p.username,
+                    isAlive: false,
+                    roleHidden: false,
+                    roleRevealed: false,
+                    isCleaned: false
+                })];
+            }
+            return [buildPlayerState(p)];
         });
 
         io.to(player.id).emit('gameStateUpdate', {
@@ -969,7 +1019,7 @@ function sendGameState(roomCode) {
                 : [],
             necromancerTargets: player.role === 'Necromancer'
                 ? room.players
-                    .filter(p => !p.isAlive && NECROMANCER_SOURCE_ROLES.includes(p.role))
+                    .filter(p => !p.isAlive && !p.parasiteBodyTaken && NECROMANCER_SOURCE_ROLES.includes(p.role))
                     .map(p => ({ id: p.id, username: p.username, role: p.role, ammo: p.ammo, ninjaUsed: p.ninjaUsed }))
                 : [],
             astralTargets: player.role === 'Astral' ? getAstralSources(room, player) : [],
@@ -1020,7 +1070,11 @@ function sendGameState(roomCode) {
             hasCultGun: Boolean(player.hasCultGun),
             cultActionMode: getCultActionMode(player, room.dayNumber),
             parasiteChoiceOpen: player.role === PARASITE_ROLE && Boolean(player.parasitePending) && room.phase === 'NIGHT',
-            parasiteNightsRemaining: player.role === PARASITE_ROLE ? player.parasiteNightsRemaining || 0 : 0
+            parasiteNightsRemaining: player.role === PARASITE_ROLE ? player.parasiteNightsRemaining || 0 : 0,
+            parasiteBodySelectionMade: player.role === PARASITE_ROLE && Boolean(player.parasiteSelectedBodyId),
+            parasiteBodySelectionName: player.role === PARASITE_ROLE
+                ? room.players.find(candidate => candidate.id === player.parasiteSelectedBodyId)?.username || null
+                : null
         });
     });
 }
@@ -1265,8 +1319,10 @@ io.on('connection', (socket) => {
             p.azizDayBonusDay = null;
             p.parasitePending = false;
             p.parasiteNightsRemaining = 0;
+            p.parasiteSelectedBodyId = null;
             p.parasiteBodyId = null;
             p.parasiteBodyTaken = false;
+            p.parasiteBodyRoleHidden = false;
             p.parasiteFakeRole = null;
         });
         room.hunterStand = null;
@@ -1347,8 +1403,10 @@ io.on('connection', (socket) => {
             player.executionerTargetId = null;
             player.parasitePending = false;
             player.parasiteNightsRemaining = 0;
+            player.parasiteSelectedBodyId = null;
             player.parasiteBodyId = null;
             player.parasiteBodyTaken = false;
+            player.parasiteBodyRoleHidden = false;
             player.parasiteFakeRole = null;
         });
 
@@ -1812,13 +1870,13 @@ io.on('connection', (socket) => {
         if (!canParasiteChooseBody(parasite, target)) {
             return socket.emit('errorMsg', 'Parazit olarak yalnızca yaşayan bir oyuncunun bedenini seçebilirsin!');
         }
+        if (parasite.parasiteSelectedBodyId) {
+            return socket.emit('errorMsg', 'Bu gece beden seçimini zaten yaptın; sonuç gün doğumunda uygulanacak.');
+        }
 
-        possessParasiteBody(parasite, target);
-        checkGunPass(room, target);
-        propagateLoverDeaths(room);
-        socket.emit('systemAnnounce', `[SİSTEM] 🕯️ ${target.username} adlı kişinin bedenine girdin.`);
+        parasite.parasiteSelectedBodyId = target.id;
+        socket.emit('systemAnnounce', `[SİSTEM] 🕯️ ${target.username} adlı kişiyi seçtin. Beden değiştirme gün doğumunda uygulanacak.`);
         sendGameState(code);
-        checkWinCondition(code);
     });
 
     socket.on('nightAction', ({ roomCode, targetId, actionType, category }) => {
@@ -2898,7 +2956,7 @@ function calculateNightResult(roomCode) {
             if (!actor.isAlive && target.id === actor.id) return;
             if (room.dayNumber > 1 && actor.allyTargetId !== target.id) return;
             actor.allyTargetId = target.id;
-            if (room.dayNumber > 1) actor.allyProtectUses++;
+            actor.allyProtectUses++;
             allyProtectTarget = target.id;
             io.to(actor.id).emit('chatMessage', { sender: '[MÜTTEFİK]', text: `${target.username} adlı kişiyi korudun. Koruma hakkın: ${protectionLimit - actor.allyProtectUses}`, type: 'green' });
         }
@@ -3413,6 +3471,14 @@ function propagateLoverDeaths(room, killedList = null) {
     }
 }
 
+function includeParasiteVictory(result, parasite) {
+    if (!parasite || result.winner.includes('KASABA') || result.winner.includes('PARAZİT YİĞİT')) return result;
+    return {
+        winner: `${result.winner} VE PARAZİT YİĞİT`,
+        msg: `${result.msg} 🕯️ ${parasite.username} hayatta kaldığı için Parazit Yiğit olarak kazandı.`
+    };
+}
+
 function emitGameOver(roomCode, result) {
     const room = rooms[roomCode];
     if (room) room.previousGameRoles = getPreviousGameRoles(room);
@@ -3421,19 +3487,7 @@ function emitGameOver(roomCode, result) {
         ? { winner: `${result.winner} VE MÜTTEFİK`, msg: `${result.msg} 🤝 Müttefik de kazandı!` }
         : result;
     const survivingParasite = room && room.players.find(player => player.role === PARASITE_ROLE && player.isAlive);
-    if (survivingParasite) {
-        if (finalResult.winner.includes('KASABA')) {
-            finalResult = {
-                winner: 'PARAZİT YİĞİT',
-                msg: `🕯️ ${survivingParasite.username} oyunun sonuna kadar hayatta kaldı ve Parazit Yiğit olarak kazandı; köylüler kazanamadı.`
-            };
-        } else if (!finalResult.winner.includes('PARAZİT YİĞİT')) {
-            finalResult = {
-                winner: `${finalResult.winner} VE PARAZİT YİĞİT`,
-                msg: `${finalResult.msg} 🕯️ ${survivingParasite.username} hayatta kaldığı için Parazit Yiğit olarak kazandı.`
-            };
-        }
-    }
+    finalResult = includeParasiteVictory(finalResult, survivingParasite);
     io.to(roomCode).emit('gameOver', finalResult);
 }
 
@@ -3638,6 +3692,7 @@ module.exports = {
     possessParasiteBody,
     advanceParasitePossession,
     chooseParasiteFakeRole,
+    includeParasiteVictory,
     getEziciPatronStage,
     advanceEziciPatronStage,
     advanceEziciPatronAfterNight,
