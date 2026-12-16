@@ -618,12 +618,16 @@ function getNightChatNoticeRecipients(players) {
         .map(player => player.id))];
 }
 
-function canUseAllyProtection(actor, target, dayNumber) {
+function getAllyProtectionLimit(playerCount) {
+    return playerCount > 10 ? 3 : 2;
+}
+
+function canUseAllyProtection(actor, target, dayNumber, playerCount = 0) {
     if (!actor || actor.role !== 'Müttefik' || actor.allyProtectDisabled) return false;
     if (!target || !target.isAlive) return false;
     if (!actor.isAlive && target.id === actor.id) return false;
     if (dayNumber > 1 && actor.allyTargetId !== target.id) return false;
-    return actor.allyProtectUses < 2;
+    return actor.allyProtectUses < getAllyProtectionLimit(playerCount || actor.startingPlayerCount || 0);
 }
 
 function createBotPlayer(index) {
@@ -989,6 +993,9 @@ function sendGameState(roomCode) {
             loverProtectUsed: player.loverProtectUsed || room.loverShieldUsed,
             allyTargetId: player.role === 'Müttefik' ? player.allyTargetId : null,
             allyProtectUses: player.role === 'Müttefik' ? player.allyProtectUses : 0,
+            allyProtectLimit: player.role === 'Müttefik'
+                ? getAllyProtectionLimit(room.startingPlayerCount || room.players.length)
+                : 0,
             allyProtectDisabled: player.role === 'Müttefik' && player.allyProtectDisabled,
             isSick: player.isSick,
             carrierRoleOptions: player.role === CARRIER_ROLE ? player.carrierRoleOptions : [],
@@ -1891,7 +1898,9 @@ io.on('connection', (socket) => {
                 if (room.dayNumber > 1 && (!actor.allyTargetId || actor.allyTargetId !== targetId)) {
                     return socket.emit('errorMsg', 'Yalnızca seçtiğin müttefikini koruyabilirsin!');
                 }
-                if (actor.allyProtectUses >= 2) return socket.emit('errorMsg', 'Müttefikini koruma hakkın kalmadı!');
+                if (actor.allyProtectUses >= getAllyProtectionLimit(room.startingPlayerCount || room.players.length)) {
+                    return socket.emit('errorMsg', 'Müttefikini koruma hakkın kalmadı!');
+                }
             }
             if (actor.role === 'Jester') {
                 if (actionType !== 'JESTER_SHIELD' || targetId !== actor.id) return socket.emit('errorMsg', 'Jester yalnızca kendi evinde kalkan açabilir!');
@@ -2884,13 +2893,14 @@ function calculateNightResult(roomCode) {
         else if (actor.role === 'Müttefik') {
             const target = room.players.find(player => player.id === act.targetId && player.isAlive);
             if (act.actionType && act.actionType !== 'ALLY_PROTECT') return;
-            if (!target || actor.allyProtectDisabled || actor.allyProtectUses >= 2) return;
+            const protectionLimit = getAllyProtectionLimit(room.startingPlayerCount || room.players.length);
+            if (!target || actor.allyProtectDisabled || actor.allyProtectUses >= protectionLimit) return;
             if (!actor.isAlive && target.id === actor.id) return;
             if (room.dayNumber > 1 && actor.allyTargetId !== target.id) return;
             actor.allyTargetId = target.id;
             if (room.dayNumber > 1) actor.allyProtectUses++;
             allyProtectTarget = target.id;
-            io.to(actor.id).emit('chatMessage', { sender: '[MÜTTEFİK]', text: `${target.username} adlı kişiyi korudun. Koruma hakkın: ${2 - actor.allyProtectUses}`, type: 'green' });
+            io.to(actor.id).emit('chatMessage', { sender: '[MÜTTEFİK]', text: `${target.username} adlı kişiyi korudun. Koruma hakkın: ${protectionLimit - actor.allyProtectUses}`, type: 'green' });
         }
         else if (actor.role === 'Gölge Ajanı' && !actor.hasGun) { shadowTarget = act.targetId; shadowActor = actor; }
         else if (actor.role === 'Dedektif' && act.actionType === 'DETECTIVE') {
@@ -3614,6 +3624,7 @@ module.exports = {
     updateNoDeathStreak,
     canUseAdditionalNightAction,
     canUseAllyProtection,
+    getAllyProtectionLimit,
     getTriggerHainTargetCandidates,
     isTriggerHainGuessCorrect,
     getAdditionalWinners,

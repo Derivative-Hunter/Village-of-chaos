@@ -1322,7 +1322,7 @@
         loadNotes();
     });
 
-    socket.on('gameStateUpdate', ({ players, wizardTargets, necromancerTargets, astralTargets, phase, timeLeft, dayNumber, defendantId, hasGun, hasCultGun, cultActionMode, isCultMember, jesterShield, isRevealed, hasStolen, hasAssassinated, isHain, triggerHainTargetRole, executionerTargetName, executionerTargetDead, eziciPatronStage, spyListenUses, spyListenChoiceMade, ritualistRoleOptions, ritualistCorrectGuesses, ritualistRequiredGuesses, ritualistGuessedPlayerIds, ritualistGuessMade, hunterStand, ninjaUsed, isLover, loverPartnerId, loverProtectUsed, allyTargetId, allyProtectUses, allyProtectDisabled, carrierRoleOptions, mixerTargetId, sheriffShotsUsed, sheriffLastShotDay, azizPowerUsed, parasiteChoiceOpen, parasiteNightsRemaining }) => {
+    socket.on('gameStateUpdate', ({ players, wizardTargets, necromancerTargets, astralTargets, phase, timeLeft, dayNumber, defendantId, hasGun, hasCultGun, cultActionMode, isCultMember, jesterShield, isRevealed, hasStolen, hasAssassinated, isHain, triggerHainTargetRole, executionerTargetName, executionerTargetDead, eziciPatronStage, spyListenUses, spyListenChoiceMade, ritualistRoleOptions, ritualistCorrectGuesses, ritualistRequiredGuesses, ritualistGuessedPlayerIds, ritualistGuessMade, hunterStand, ninjaUsed, isLover, loverPartnerId, loverProtectUsed, allyTargetId, allyProtectUses, allyProtectLimit, allyProtectDisabled, carrierRoleOptions, mixerTargetId, sheriffShotsUsed, sheriffLastShotDay, azizPowerUsed, parasiteChoiceOpen, parasiteNightsRemaining }) => {
         players.forEach(player => {
             if (myRole === 'Gölge Ajanı' && player.shadowRole) knownShadowRoles[player.id] = player.shadowRole;
         });
@@ -1544,7 +1544,9 @@
                         } else if (((amIAlive && myRole !== 'Melek') || (myRole === 'Melek' && !amIAlive) || canDeadAllyProtect) && !hasCultGun && !['Düz Köylü', 'Medyum', 'Casus', 'Başkan', 'Hırsız', 'Avcı Köylü', 'Şerif', 'Araya Sızan', 'Ritüelci', 'Cellat', 'Parazit Yiğit'].includes(myRole) && !(myRole === 'Tetikçi Hain' && !hasGun) && !(myRole === 'Suikastçi' && !hasGun) && !(myRole === 'Büyücü Hain' && !hasGun)) {
                             let btnLabel = '🎯 Eylem';
                             if (myRole === 'Doktor' || myRole === 'Melek') btnLabel = isMe ? '🛡️ Kendini Koru' : '🎯 Koru';
-                            else if (myRole === 'Müttefik') btnLabel = dayNumber === 1 ? '🤝 Müttefikini Seç' : '🛡️ Müttefikini Koru';
+                            else if (myRole === 'Müttefik') btnLabel = dayNumber === 1
+                                ? '🤝 Müttefikini Seç'
+                                : `🛡️ Müttefikini Koru (${Math.max(0, allyProtectLimit - allyProtectUses)} hak)`;
                             else if (['Seri Katil', 'Ezici Patron', 'Gizleyici', 'Düz Hain', 'Karıştırıcı Hain', 'Duyucu Hain', 'Tetikçi Hain', 'Suikastçi', 'Vigilante', 'Ninja Hain', 'Kayıp Hain'].includes(myRole) || (['Necromancer', 'Büyücü Hain'].includes(myRole) && hasGun)) btnLabel = '🎯 Saldır';
                             else if (myRole === 'Gölge Ajanı') btnLabel = hasGun ? '🎯 Saldır' : '🌑 Rolünü Öğren';
                             else if (myRole === 'Temizlikçi Hain') btnLabel = hasGun ? '🎯 Saldır' : '🧹 Temizle';
@@ -1594,7 +1596,7 @@
                             } else if (myRole === 'Dedektif') {
                                 if (!isMe) actionBtnHtml = `<button class="card-btn btn-action-purple" onclick="handleNightAction('${p.id}', 'DETECTIVE')">${btnLabel}</button>`;
                             } else if (!isMe || myRole === 'Doktor' || myRole === 'Melek' || (myRole === 'Müttefik' && (dayNumber === 1 || allyTargetId === p.id) && (amIAlive || !isMe))) {
-                                if (myRole === 'Müttefik' && dayNumber > 1 && (allyTargetId !== p.id || allyProtectUses >= 2)) {
+                                if (myRole === 'Müttefik' && dayNumber > 1 && (allyTargetId !== p.id || allyProtectUses >= allyProtectLimit)) {
                                     actionBtnHtml = '';
                                 } else if (myRole === 'Müttefik' && !amIAlive && p.id === socket.id) {
                                     actionBtnHtml = '';
